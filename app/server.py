@@ -3,6 +3,7 @@
 #   python -m app.server            then open http://localhost:5000
 
 import argparse
+import os
 import re
 import sqlite3
 
@@ -14,7 +15,8 @@ import threading
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DB = str(ROOT / "data" / "patchdiff.db")
+# vercel never runs main(), so pick the db from an env var there
+DB = str(ROOT / os.environ.get("PATCHDIFF_DB", "data/patchdiff.db"))
 
 # player words -> words patch notes actually use
 EXPANSIONS = {
