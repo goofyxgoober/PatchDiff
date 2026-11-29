@@ -10,8 +10,11 @@ from flask import Flask, jsonify, render_template, request
 
 from patchdiff.bm25 import BM25, load_records
 from patchdiff.preprocess import tokenize
+import threading
+from pathlib import Path
 
-DB = "data/patchdiff.db"
+ROOT = Path(__file__).resolve().parent.parent
+DB = str(ROOT / "data" / "patchdiff.db")
 
 # player words -> words patch notes actually use
 EXPANSIONS = {
@@ -40,9 +43,26 @@ app = Flask(__name__)
 index = None
 records = []
 
+def ensure_loaded():
+    global index, records
+    if index is not None:
+        return
+    with _lock:
+        if index is None:
+            recs = load_records(DB)
+            idx = BM25().fit(recs)
+            records = recs
+            index = idx  # set last, so index being non-None means records is ready
+
+
+@app.before_request
+def load_on_demand():
+    if request.path in ("/api/search", "/api/timeline"):
+        ensure_loaded()
+
 
 def connect():
-    conn = sqlite3.connect(DB)
+    conn = sqlite3.connect(Path(DB).resolve().as_uri() + "?mode=ro&immutable=1", uri=True)
     conn.row_factory = sqlite3.Row
     return conn
 
@@ -201,15 +221,14 @@ def timeline():
 
 
 def main():
-    global index, records, DB
+    global DB
     ap = argparse.ArgumentParser()
     ap.add_argument("--db", default=DB)
     ap.add_argument("--port", type=int, default=5000)
     args = ap.parse_args()
 
     DB = args.db
-    records = load_records(DB)
-    index = BM25().fit(records)
+    ensure_loaded()
     print(len(records), "records indexed")
     app.run(port=args.port, debug=False)
 

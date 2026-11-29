@@ -1,7 +1,7 @@
 import argparse
 import math
 import sqlite3
-
+from pathlib import Path
 from patchdiff.preprocess import tokenize
 
 
@@ -58,9 +58,13 @@ class BM25:
 
 
 def load_records(db="data/patchdiff.db"):
-    conn = sqlite3.connect(db)
+    uri = Path(db).resolve().as_uri() + "?mode=ro&immutable=1"
+    conn = sqlite3.connect(uri, uri=True)
     conn.row_factory = sqlite3.Row
-    return [dict(r) for r in conn.execute("SELECT * FROM records")]
+    try:
+        return [dict(r) for r in conn.execute("SELECT * FROM records")]
+    finally:
+        conn.close()
 
 
 def main():
