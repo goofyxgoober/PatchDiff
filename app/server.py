@@ -42,6 +42,7 @@ AGGREGATE = re.compile(r"\b(how many|how often|times|count|timeline|history|whic
 app = Flask(__name__)
 index = None
 records = []
+_lock = threading.Lock()
 
 def ensure_loaded():
     global index, records
